@@ -1,4 +1,4 @@
-<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#103967"><link rel="manifest" href="../manifest.webmanifest"><link rel="icon" href="../icons/mes-icon.svg" type="image/svg+xml"><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js').catch(console.warn)</script><title>Etap 1 · Rozliczenie produkcji bobin</title><style>
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#103967"><link rel="manifest" href="../manifest.webmanifest"><link rel="icon" href="../icons/mes-icon.svg" type="image/svg+xml"><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js').catch(console.warn)</script><title>Etap 1 · Rozliczenie produkcji bobin</title><style>
 :root{--navy:#123b69;--ink:#152238;--pale:#eef4fb;--line:#cbd8e6;--green:#16825d;--red:#ae3d3d}
 *{box-sizing:border-box}
 body{margin:0;background:#eef3f8;color:var(--ink);font:16px Inter,"Segoe UI",Arial,sans-serif}
@@ -42,6 +42,35 @@ label.file input{display:none}
 @media(max-width:900px){.wrap{padding:16px}header{font-size:1.2rem}.tabs button{flex:1 1 140px}}
 .warn{color:var(--red);font-weight:700}
 #auth{position:fixed;inset:0;z-index:99;background:#eef3f8;display:none;align-items:center;justify-content:center;padding:16px}#auth .panel{max-width:460px;width:100%;margin:0}.stale{color:var(--red);font-weight:700}.tabs button[style*=none]{display:none}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.tw>table{margin-top:0}
+.panel,.card,section,.wrap{min-width:0}
+@media(max-width:700px){
+ body{font-size:15px;overflow-x:hidden}
+ header{padding:12px max(12px,env(safe-area-inset-left));font-size:1.05rem}
+ .wrap{padding:10px max(10px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom))}
+ .panel,.card{padding:14px;border-radius:10px}
+ input,select,textarea{font-size:16px;min-height:44px}
+ button,label.file{min-height:44px}
+ td button{min-height:36px;padding:6px 12px}
+ .tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+ .tabs button{flex:0 0 auto;white-space:nowrap}
+ .hright{width:100%}
+ .grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+ .tw:not(.cards) td:first-child,.tw:not(.cards) th:first-child{position:sticky;left:0;z-index:1}
+ .tw:not(.cards) td:first-child{background:#fff}
+ .tw:not(.cards) th:first-child{background:var(--navy)}
+ .cards{overflow:visible}
+ .cards table,.cards tbody{display:block;border:0;width:100%}
+ .cards tr.hd{display:none}
+ .cards tr{display:block;border:1px solid var(--line);border-radius:10px;margin:0 0 10px;padding:4px 12px;background:#fff}
+ .cards tr:nth-child(even) td{background:none}
+ .cards td{display:flex;justify-content:space-between;align-items:center;gap:14px;border:0;border-bottom:1px solid #eef2f7;padding:7px 0;text-align:right;word-break:break-word}
+ .cards td:last-child{border-bottom:0}
+ .cards td::before{content:attr(data-label);flex:0 0 auto;font-weight:800;color:#60738a;font-size:.7rem;letter-spacing:.04em;text-transform:uppercase;text-align:left}
+ .cards td[data-label=""]{justify-content:flex-end;flex-wrap:wrap}
+ .cards td[data-label=""]::before{display:none}
+}
 </style></head><body><header><span id="appTitle">🌀 Etap 1 · Rozliczenie produkcji bobin</span><span class="hright"><span id="sync" class="sync">Status: ...</span><button class="hbtn" onclick="pull(true)">🔄 Odśwież z chmury</button><span id="userBar"></span></span></header><main class="wrap"><div class="tabs"><button id="tb_orders" onclick="tab('orders',this)">Zlecenia</button><button id="tb_entry" onclick="tab('entry',this)">Wpisy produkcyjne</button><button id="tb_remnants" onclick="tab('remnants',this)">Resztki bobin</button><button id="tb_magazyn" onclick="tab('magazyn',this)">Magazyn</button><button id="tb_calc" onclick="tab('calc',this)">Kalkulator</button><button id="tb_summary" onclick="tab('summary',this)">Podsumowanie</button><button id="tb_reasons" onclick="tab('reasons',this)">Odpad wg przyczyn</button><button id="tb_config" onclick="tab('config',this)">Konfiguracja</button><button id="tb_data" onclick="tab('data',this)">Import / eksport</button><button id="tb_corr" onclick="tab('corr',this)">Korekty</button><button id="tb_log" onclick="tab('log',this)">Log</button></div>
 <section id="magazyn"><div class="panel"><h3>Magazyn bobin</h3><p class="hint">Wpisz policzony stan bobin (typ papieru × pojemność bobiny). Stan zmniejsza się sam o bobiny rozpoczęte we wpisach po dacie liczenia; dostawę dodasz przyciskiem „+ dostawa”. „Potrzeba” to prognoza bobin dla pozostałych sztuk zleceń otwartych (z planowanym odpadem), wg papieru i bobiny z ostatniego wpisu zlecenia. Papier, bobina i długość rolki pochodzą z materiału przypisanego do zlecenia (gdy go brak: z ostatniego wpisu). Resztki rozpoczętych bobin tego samego papieru pomniejszają potrzebę.</p><div id="stockBox"></div></div></section>
 <section id="orders" class="show"><div class="panel"><h3>Nowe zlecenie</h3><div class="grid"><label>Nazwa / numer zlecenia<input id="newOrder"></label><label>Ilość docelowa [szt.]<input id="newTarget" type="number" min="1"></label><label>Termin (opcjonalnie)<input id="newDue" type="date"></label><label>Termin do ustalenia<input id="newDueTbd" type="checkbox" onchange="$('newDue').disabled=this.checked;if(this.checked)$('newDue').value=''"></label><label>Typ papieru (opcjonalnie)<select id="newPaper"></select></label><label>Pojemność bobiny [m] (opcjonalnie)<select id="newCap"></select></label><label>Długość rolki [m] (opcjonalnie)<select id="newLen"></select></label></div><button onclick="addOrder()">Dodaj zlecenie</button></div><div class="panel"><h3>Materiał zlecenia (dla Magazynu)</h3><div class="grid"><label>Zlecenie<select id="mtOrder" onchange="matLoad()"></select></label><label>Typ papieru<select id="mtPaper"></select></label><label>Pojemność bobiny [m]<select id="mtCap"></select></label><label>Długość rolki [m]<select id="mtLen"></select></label></div><button onclick="matSave()">Zapisz materiał</button><p class="hint">Opcjonalne. Puste pola = wartości z ostatniego wpisu zlecenia. Zakładka Magazyn liczy na tej podstawie zapotrzebowanie na bobiny.</p></div><div class="panel"><h3>Lista zleceń</h3><button onclick="editOrderPrompt()">✏️ Edytuj nazwę / ilość / termin zlecenia</button><div id="orderList"></div></div></section>
@@ -54,7 +83,7 @@ label.file input{display:none}
 <section id="log"><div class="panel"><h3>Dziennik zdarzeń</h3><div class="grid"><label>Szukaj<input id="lQ" oninput="renderLog()"></label><label>Użytkownik<select id="lU" onchange="renderLog()"></select></label><label>Zdarzenie<select id="lA" onchange="renderLog()"></select></label><label>Od<input id="lF" type="date" onchange="renderLog()"></label><label>Do<input id="lT" type="date" onchange="renderLog()"></label></div><div id="logList"></div><p class="hint">Log jest tylko do odczytu (ostatnie 3000 zdarzeń).</p></div></section>
 <section id="config"><div class="panel"><h3>Produkcja i wartości domyślne</h3><div class="grid"><label>Pracownicy (po przecinku)<input id="cfgEmployees"></label><label>Maszyny (po przecinku)<input id="cfgMachines"></label><label>Typy papieru (po przecinku)<input id="cfgPapers" placeholder="np. Celuloza, Makulatura, Mix"></label><label>Pojemności bobin [m] (po przecinku)<input id="cfgCaps"></label><label>Długości rolek [m] (po przecinku)<input id="cfgLengths"></label><label>Planowany odpad [%]<input id="cfgWaste" type="number" min="0" max="100" step="0.1"></label><label>Próg ostrzegawczy odpadu [%] (0 = wyłączony)<input id="cfgWasteAlert" type="number" min="0" max="100" step="0.1"></label><label>Przyczyny odpadu (po przecinku, opcjonalnie)<input id="cfgReasons" placeholder="np. zagniecenie, błąd papieru, regulacja maszyny"></label><label>Domyślna zmiana<select id="cfgShift"><option>1</option><option>2</option><option>3</option></select></label><label>Domyślna maszyna<select id="cfgDefMachine"></select></label><label>Domyślna pojemność bobiny [m]<select id="cfgDefCap"></select></label><label>Domyślna długość rolki [m]<select id="cfgDefLen"></select></label><label>Domyślny typ papieru<select id="cfgDefPaper"></select></label><label>Dni pracy (prognoza terminu)<select id="cfgWork"><option value="5">Pn–Pt</option><option value="6">Pn–Sob</option><option value="7">Pn–Nd</option></select></label><label>Prognoza z ostatnich [dni produkcji]<input id="cfgFcWin" type="number" min="1"></label><label>Resztka nieaktywna po [dniach]<input id="cfgStale" type="number" min="1"></label><label>Auto-wylogowanie po [min] (0 = wyłączone)<input id="cfgIdle" type="number" min="0"></label></div><p class="hint">Nowy typ papieru dodajesz, dopisując go po przecinku do listy „Typy papieru”. Wartości domyślne wybierasz z zapisanych list: po dodaniu nowej pozycji kliknij najpierw „Zapisz konfigurację”, a potem ją wybierz. Prognoza = pozostałe sztuki ÷ (pojemność ÷ długość rolki × (1 − odpad)). Gdy odpad zlecenia przekroczy próg, zobaczysz ostrzeżenie w podsumowaniu i w raporcie PDF.</p></div><div class="panel"><h3>Raport PDF</h3><div class="grid"><label>Nazwa firmy w nagłówku raportu<input id="cfgCompany" placeholder="np. Nazwa firmy / zakład"></label><label>Stopka raportu<input id="cfgFooter" placeholder="np. Dział produkcji · dokument wewnętrzny"></label><label>Historia wpisów w raporcie<select id="cfgPdfHistory"><option>TAK</option><option>NIE</option></select></label></div></div><div class="panel"><h3>Użytkownicy i role</h3><div id="usersBox"></div><div class="grid"><label>Nazwa<input id="nuN"></label><label>Rola<select id="nuR"><option value="operator">Operator</option><option value="owner">Właściciel</option><option value="admin">Administrator</option></select></label><label>PIN tymczasowy (4–8 cyfr)<input id="nuP" type="password" inputmode="numeric" maxlength="8"></label></div><button onclick="addUser()">➕ Dodaj użytkownika</button><p class="hint"><b>Jak ustawić PIN:</b> wpisz tymczasowy PIN (4–8 cyfr, nie 1234/0000) i przekaż go osobie – przy pierwszym logowaniu system poprosi o własny. Zapomniany PIN: „Reset PIN”. <b>Uprawnienia:</b> Administrator – wszystko (w tym Konfiguracja, Import/eksport, Log). Właściciel – wpisy i zlecenia (dodawanie, edycja, usuwanie), resztki, plan produkcji (edycja), podsumowania i eksport raportów. Operator – dodawanie wpisów produkcyjnych i podgląd planu produkcji.</p></div><button onclick="saveConfig()">Zapisz konfigurację</button></section>
 <section id="data"><div class="panel"><h3>Przenoszenie danych</h3><button onclick="pull(true)">🔄 Odśwież z chmury</button> <button onclick="download()">⬇ Eksportuj JSON</button> <label class="file">⬆ Importuj JSON<input type="file" accept="application/json" onchange="upload(this)"></label><p class="hint">Dane synchronizują się z chmurą (npoint.io) po każdej zmianie, a kopia lokalna działa awaryjnie, gdy nie ma sieci. Import JSON zastępuje dane lokalne i w chmurze. Eksport tworzy plik zgodny z modułem 31.</p><p id="last" class="hint"></p></div><div class="panel" id="bkPanel"><h3>Kopie zapasowe</h3><p class="hint">Co wieczór system zapisuje kopię danych tego etapu (ostatnie 30 dni) i robi to też na żądanie. Przywrócenie zastępuje dane w chmurze wybraną kopią, a przed tym zapisuje bieżący stan jako kopię „przed przywróceniem”. Pozostałe urządzenia po przywróceniu same pobiorą dane z chmury od nowa.</p><div class="grid"><label>Klucz kopii zapasowych<input id="bkKey" type="password" autocomplete="off"></label><label>Kopia<select id="bkList"></select></label></div><button onclick="bkLoad()">📋 Pokaż kopie</button> <button onclick="bkTake()">💾 Zrób kopię teraz</button> <button class="danger" onclick="bkRestore()">♻️ Przywróć wybraną kopię</button><p id="bkMsg" class="hint"></p></div></section></main><div id="auth"></div><div id="editModal" class="wrap" style="display:none"><div class="panel"><h3>✏️ Edycja wpisu produkcyjnego</h3><div class="grid"><label>Data<input id="eDate" type="date"></label><label>Zlecenie<input id="eOrder" readonly></label><label>Numer bobiny<input id="eBobbin" readonly></label><label>Typ papieru<select id="ePaper"></select></label><label>Pracownik<select id="eEmployee"></select></label><label>Maszyna<select id="eMachine"></select></label><label>Zmiana<select id="eShift"><option>1</option><option>2</option><option>3</option></select></label><label>Pojemność bobiny [m]<input id="eCapacity" type="number" min="0"></label><label>Długość rolki [m]<input id="eLength" type="number" min="0"></label><label>Wykonano [szt.]<input id="eProduced" type="number" min="0"></label><label>Szacowane [szt.]<input id="eExpected" type="number" min="0"></label><label>Odpad [szt.]<input id="eWaste" type="number" min="0"></label><label id="eReasonBox">Przyczyna odpadu<select id="eReason"></select></label><label>Bobina zakończona?<select id="eDone"><option>NIE</option><option>TAK</option></select></label><label>Reszta bobiny [m]<input id="eRemaining" type="number" min="0"></label></div><label>Uwagi<textarea id="eNotes"></textarea></label><p class="hint">Dla niezakończonej bobiny odpad jest zerowy, a reszta zostaje przeniesiona do wznowienia.</p><button class="ok" onclick="saveEdit()">💾 Zapisz zmiany</button> <button onclick="cancelEdit()">Anuluj</button></div></div><script>
-const APP_VERSION='1.24.1';let applyDefaults=true;
+const APP_VERSION='1.25.0';let applyDefaults=true;
 /* Punkty zaczepienia modułów (zamiast podmieniania funkcji): render – po każdym odświeżeniu; entryPre/entryPost – dodawanie wpisu; editOpen/editPre/editPost – edycja wpisu; cfgCollect – dodatkowe pola Konfiguracji (zwraca obiekt albo false = przerwij) */
 const HOOK={render:[],entryPre:[],entryPost:[],editOpen:[],editPre:[],editPost:[],cfgCollect:[]},hook=(k,f)=>HOOK[k].push(f);
 /* Dodatkowe rodzaje rekordów synchronizowane razem z wpisami (pole kind), scalane „nowszy wygrywa”: czasy zmian, plan produkcji */
@@ -989,6 +1018,34 @@ window.eReasonFill=function(cur){const l=(state.cfg.reasons||[]).slice();if(cur&
  const sec=$('entry').querySelector('.panel');['input','change'].forEach(ev=>sec.addEventListener(ev,e=>{if(e.target.id!=='remaining'&&e.target.id!=='wasteM')setTimeout(entryPreview,0)}));
  hook('render',entryPreview);
  entryPreview();
+})();
+</script>
+<script>
+/* Układ mobilny: tabele w przewijanym opakowaniu, a operacyjne jako karty (<700px) */
+(function(){
+ var CARDS=['entries','orderList','shList','remList','logList','corrList'];
+ function lab(t){var h=null;for(var i=0;i<t.rows.length;i++){if(t.rows[i].querySelector('th')){h=t.rows[i];break}}return h}
+ function fix(t){
+  var p=t.parentNode;
+  if(!p||(p.classList&&p.classList.contains('tw')))return;
+  var w=document.createElement('div');w.className='tw';
+  var c=t;while(c&&c!==document.body){if(c.id&&CARDS.indexOf(c.id)>=0){w.className+=' cards';break}c=c.parentNode}
+  p.insertBefore(w,t);w.appendChild(t);
+  var h=lab(t);if(!h)return;
+  var names=[].map.call(h.cells,function(x){return x.textContent.trim()}),simple=true;
+  [].forEach.call(t.rows,function(r){if(r.querySelector('[colspan],[rowspan]'))simple=false});
+  if(!simple)return;
+  [].forEach.call(t.rows,function(r){
+   if(r.querySelector('th')){r.classList.add('hd');return}
+   [].forEach.call(r.cells,function(td,i){td.setAttribute('data-label',names[i]||'')});
+  });
+ }
+ var busy=false,mo;
+ function run(){busy=false;mo.disconnect();
+  [].forEach.call(document.querySelectorAll('table'),fix);
+  mo.observe(document.body,{childList:true,subtree:true});}
+ mo=new MutationObserver(function(){if(!busy){busy=true;(window.requestAnimationFrame||setTimeout)(run)}});
+ run();
 })();
 </script>
 </body></html>
