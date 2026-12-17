@@ -38,6 +38,18 @@ td button{padding:5px 9px;font-size:.75rem;margin-right:4px}
 .danger{background:var(--red)}
 .ok{background:var(--green)}
 label.file input{display:none}
+#orderDlg{width:min(480px,94vw);max-height:92vh;border:0;border-radius:14px;padding:20px;box-shadow:0 18px 50px #0006}
+#orderDlg::backdrop{background:#0b1b2b99}
+#orderDlg h3{margin:0 0 4px}
+.odGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.odGrid label{display:flex;flex-direction:column;gap:4px;min-width:0}
+.odGrid input,.odGrid select{width:100%;box-sizing:border-box}
+.odGrid .odFull{grid-column:1/-1}
+.odGrid .odCheck{flex-direction:row;align-items:center}
+.odGrid .odCheck input{width:auto}
+.odBtns{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+#orderDlg .odCancel{background:#e5ecf3;color:#1f2d3a}
+@media(max-width:420px){.odGrid{grid-template-columns:1fr}}
 #editModal{padding-top:0}
 @media(max-width:900px){.wrap{padding:16px}header{font-size:1.2rem}.tabs button{flex:1 1 140px}}
 .warn{color:var(--red);font-weight:700}
@@ -94,7 +106,42 @@ const today=()=>new Date().toISOString().slice(0,10),def={orders:[],entries:[],c
 function tab(id,b){document.querySelectorAll('section').forEach(x=>x.classList.remove('show'));document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));$(id).classList.add('show');b.classList.add('active');render()}function opts(id,arr,val){$(id).innerHTML=arr.map(x=>`<option ${String(x)===String(val)?'selected':''}>${esc(x)}</option>`).join('')}function orderByName(n){return state.orders.find(x=>x.name===n)}
 function validDue(s){return /^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(Date.parse(s))&&new Date(s+'T12:00:00Z').toISOString().slice(0,10)===s}
 function dueCell(x){if(!x.due)return x.due_tbd?'do ustalenia':'—';return(!x.closed&&x.due<today())?'<span style="color:#b42318;font-weight:700">'+esc(x.due)+' · po terminie</span>':esc(x.due)}
-function addOrderCore(){let name=$('newOrder').value.trim(),target=+$('newTarget').value;if(!name||!target||state.orders.some(x=>x.name===name))return alert('Podaj unikalną nazwę i ilość docelową.');let due=$('newDue').value;if(due&&!validDue(due))return alert('Termin musi być datą w formacie RRRR-MM-DD.');const tbd=$('newDueTbd').checked&&!due,ord={name,target,closed:false,updated:Date.now()};if(due)ord.due=due;if(tbd)ord.due_tbd=true;state.orders.push(ord);logEv('Zlecenie: dodano',name+' ('+target+' szt.'+(due?', termin '+due:tbd?', termin do ustalenia':'')+')');$('newDue').value='';$('newDue').disabled=false;$('newDueTbd').checked=false;state.deletedOrders=state.deletedOrders.filter(n=>n!==name);save();render()}function closeOrder(i){state.orders[i].closed=!state.orders[i].closed;state.orders[i].updated=Date.now();logEv('Zlecenie: status',state.orders[i].name+' → '+(state.orders[i].closed?'zamknięte':'otwarte'));save();render()}function editOrderPrompt(){let name=prompt('Podaj nazwę zlecenia do edycji:');if(name===null)return;let i=state.orders.findIndex(x=>x.name===name.trim());if(i<0)return alert('Nie znaleziono zlecenia.');editOrder(i)}function editOrder(i){let x=state.orders[i],v=prompt('Nazwa zlecenia|Ilość docelowa [szt.]|Termin: RRRR-MM-DD, „do ustalenia” albo puste (brak)',`${x.name}|${x.target}|${x.due||(x.due_tbd?'do ustalenia':'')}`);if(v===null)return;let a=v.split('|'),name=a[0].trim(),target=+a[1],raw=a.length>2?(a[2]||'').trim():(x.due||(x.due_tbd?'do ustalenia':'')),tbd=/^(do ustalenia|tbd|\?)$/i.test(raw),due=tbd?'':raw;if(!name||!target)return alert('Podaj nazwę i ilość docelową.');if(due&&!validDue(due))return alert('Termin musi być datą w formacie RRRR-MM-DD, wpisem „do ustalenia” albo pusty.');if(name!==x.name&&state.orders.some(o=>o.name===name))return alert('Zlecenie o tej nazwie już istnieje.');let old=x.name;logEv('Zlecenie: edycja',x.name+' ('+x.target+' szt.'+(x.due?', termin '+x.due:x.due_tbd?', termin do ustalenia':'')+') → '+name+' ('+target+' szt.'+(due?', termin '+due:tbd?', termin do ustalenia':'')+')');x.name=name;x.target=target;if(due)x.due=due;else delete x.due;if(tbd)x.due_tbd=true;else delete x.due_tbd;x.updated=Date.now();if(old!==name){x.aliases=[...new Set([...(x.aliases||[]),old])].filter(a=>a!==name);state.deletedOrders.push(old);state.deletedOrderTs[old]=Date.now()}state.entries.filter(e=>e.order===old).forEach(e=>{e.order=name;e.updated=Date.now()});state.corr.filter(e=>e.order===old).forEach(e=>{e.order=name;e.updated=Date.now()});save();render()}function deleteOrder(i){let o=state.orders[i];if(state.entries.some(x=>x.order===o.name)||state.corr.some(x=>x.order===o.name))return alert('Najpierw usuń powiązane wpisy produkcyjne i korekty.');if(confirm('Usunąć puste zlecenie?')){logEv('Zlecenie: usunięto',o.name);state.deletedOrders.push(o.name);state.deletedOrderTs[o.name]=Date.now();state.orders.splice(i,1);save();render()}}
+function addOrderCore(){let name=$('newOrder').value.trim(),target=+$('newTarget').value;if(!name||!target||state.orders.some(x=>x.name===name))return alert('Podaj unikalną nazwę i ilość docelową.');let due=$('newDue').value;if(due&&!validDue(due))return alert('Termin musi być datą w formacie RRRR-MM-DD.');const tbd=$('newDueTbd').checked&&!due,ord={name,target,closed:false,updated:Date.now()};if(due)ord.due=due;if(tbd)ord.due_tbd=true;state.orders.push(ord);logEv('Zlecenie: dodano',name+' ('+target+' szt.'+(due?', termin '+due:tbd?', termin do ustalenia':'')+')');$('newDue').value='';$('newDue').disabled=false;$('newDueTbd').checked=false;state.deletedOrders=state.deletedOrders.filter(n=>n!==name);save();render()}function closeOrder(i){state.orders[i].closed=!state.orders[i].closed;state.orders[i].updated=Date.now();logEv('Zlecenie: status',state.orders[i].name+' → '+(state.orders[i].closed?'zamknięte':'otwarte'));save();render()}function editOrderPrompt(){let name=prompt('Podaj nazwę zlecenia do edycji:');if(name===null)return;let i=state.orders.findIndex(x=>x.name===name.trim());if(i<0)return alert('Nie znaleziono zlecenia.');editOrder(i)}function editOrder(i){
+ if(!can('order.manage'))return denied();
+ const x=state.orders[i];if(!x)return;
+ let d=$('orderDlg');
+ if(!d){d=document.createElement('dialog');d.id='orderDlg';document.body.appendChild(d)}
+ const sel=(id,list,v,unit)=>{const l=list.map(String);if(v&&!l.includes(String(v)))l.push(String(v));return `<select id="${id}"><option value="">— brak —</option>${l.map(q=>`<option value="${esc(q)}" ${q===String(v||'')?'selected':''}>${esc(q)}${unit}</option>`).join('')}</select>`};
+ const done=Math.round(orderStats(x).pAll);
+ d.innerHTML=`<form method="dialog" onsubmit="return false"><h3>✏️ Edycja zlecenia</h3><p class="hint">Wykonano: <b>${done}</b> z ${esc(x.target)} szt. · ${x.closed?'zamknięte':'otwarte'}</p><div class="odGrid">
+ <label class="odFull">Nazwa / numer zlecenia<input id="odName" value="${esc(x.name)}"></label>
+ <label>Ilość docelowa [szt.]<input id="odTarget" type="number" min="1" step="1" inputmode="numeric" value="${esc(x.target)}"></label>
+ <label>Termin<input id="odDue" type="date" value="${esc(x.due||'')}" ${x.due_tbd?'disabled':''}></label>
+ <label class="odFull odCheck"><input id="odTbd" type="checkbox" ${x.due_tbd?'checked':''} onchange="$('odDue').disabled=this.checked;if(this.checked)$('odDue').value=''"> Termin do ustalenia</label>
+ <label class="odFull">Typ papieru${sel('odPaper',state.cfg.papers,x.paper,'')}</label>
+ <label>Pojemność bobiny${sel('odCap',state.cfg.caps,x.cap,' m')}</label>
+ <label>Długość rolki${sel('odLen',state.cfg.lengths,x.len,' m')}</label>
+ </div><p id="odErr" class="warn" role="alert"></p><div class="odBtns"><button type="button" class="odCancel" onclick="$('orderDlg').close()">Anuluj</button><button type="submit" class="ok">Zapisz</button></div></form>`;
+ const old=x.name;
+ d.querySelector('form').onsubmit=ev=>{ev.preventDefault();orderDlgSave(old)};
+ d.showModal()}
+function orderDlgSave(old){
+ const err=t=>{$('odErr').textContent=t},x=state.orders.find(o=>o.name===old);
+ if(!x)return err('Tego zlecenia już nie ma (mogło zostać zmienione na innym urządzeniu).');
+ const name=$('odName').value.trim(),target=+$('odTarget').value,tbd=$('odTbd').checked,due=tbd?'':$('odDue').value,paper=$('odPaper').value,cap=+$('odCap').value||0,len=+$('odLen').value||0;
+ if(!name)return err('Podaj nazwę zlecenia.');
+ if(!Number.isInteger(target)||target<1)return err('Ilość docelowa musi być liczbą całkowitą ≥ 1.');
+ if(due&&!validDue(due))return err('Nieprawidłowy termin.');
+ if(name!==old&&state.orders.some(o=>o.name===name))return err('Zlecenie o tej nazwie już istnieje.');
+ if(cap&&len&&len>cap)return err('Długość rolki nie może być większa niż pojemność bobiny.');
+ const term=(u,t)=>u?', termin '+u:t?', termin do ustalenia':'';
+ logEv('Zlecenie: edycja',old+' ('+x.target+' szt.'+term(x.due,x.due_tbd)+') → '+name+' ('+target+' szt.'+term(due,tbd)+')');
+ if(paper!==(x.paper||'')||cap!==(+x.cap||0)||len!==(+x.len||0)){x.paper=paper;x.cap=cap;x.len=len;logEv('Zlecenie: materiał',name+' · '+(paper||'—')+' · '+(cap||'—')+' m · rolka '+(len||'—')+' m')}
+ x.name=name;x.target=target;if(due)x.due=due;else delete x.due;if(tbd)x.due_tbd=true;else delete x.due_tbd;x.updated=Date.now();
+ if(old!==name){x.aliases=[...new Set([...(x.aliases||[]),old])].filter(a=>a!==name);state.deletedOrders.push(old);state.deletedOrderTs[old]=Date.now();
+  [...state.entries,...state.corr].filter(e=>e.order===old).forEach(e=>{e.order=name;e.updated=Date.now()})}
+ $('orderDlg').close();save();render()}
+function deleteOrder(i){let o=state.orders[i];if(state.entries.some(x=>x.order===o.name)||state.corr.some(x=>x.order===o.name))return alert('Najpierw usuń powiązane wpisy produkcyjne i korekty.');if(confirm('Usunąć puste zlecenie?')){logEv('Zlecenie: usunięto',o.name);state.deletedOrders.push(o.name);state.deletedOrderTs[o.name]=Date.now();state.orders.splice(i,1);save();render()}}
 function refreshResume(){let order=$('order').value,day=$('day').value||today(),mc=$('machine').value,latest={};state.entries.filter(x=>x.order===order&&x.bobbin_id).forEach(x=>latest[x.bobbin_id]=x);let open=Object.values(latest).filter(x=>x.done!=='TAK'&&(!mc||x.machine===mc));let used=state.entries.filter(x=>x.order===order&&x.date===day&&(x.machine||'')===mc).map(x=>+x.bobbin_index||0),next=Math.max(0,...used)+1;let choices=[`NOWA|${next}|Nowa bobina — indeks ${next}${mc?' ('+mc+')':''}`].concat(open.map(x=>`WZNÓW|${x.bobbin_id}|Wznów bobinę ${x.bobbin_index} z ${x.date} · ${x.machine}${x.paper?' · '+x.paper:''}`));$('bobbinChoice').innerHTML=choices.map(x=>`<option value="${esc(x)}">${esc(x.split('|').slice(2).join('|'))}</option>`).join('');showBobbin()}function parseChoice(v){let a=String(v||'').split('|');return[a[0],a.slice(1,-1).join('|'),a.at(-1)]}function setSel(id,v){if(v==null||v==='')return;v=String(v);let el=$(id);if(![...el.options].some(o=>o.value===v))el.add(new Option(v,v));el.value=v}function showBobbin(user){let p=parseChoice($('bobbinChoice').value);if(p[0]==='NOWA'&&user===true){setSel('capacity',state.cfg.defCap||state.cfg.caps[0]);setSel('length',state.cfg.defLen||state.cfg.lengths[0]);orderMat()}$('estimate').textContent=p[0]==='WZNÓW'?`Wznowienie bobiny: ${p[1]}`:'Nowa bobina — indeks dzienny.';if(p[0]==='WZNÓW'){let es=state.entries.filter(x=>x.bobbin_id===p[1]),b=es[0];if(b){let bc=b.bobbin_m||b.capacity,bl=b.roll_length_m||b.length;setSel('capacity',bc);setSel('length',bl);let left=Math.max(Math.floor(+bc/+bl)-es.reduce((a,x)=>a+(+x.produced||0),0),0);$('estimate').textContent=`Wznowienie bobiny: pozostało ok. ${left} szt. (bobina ${bc} m, rolka ${bl} m).`}}if(p[0]==='WZNÓW'){let e=[...state.entries].reverse().find(x=>x.bobbin_id===p[1]&&x.paper);if(e){if(![...$('paper').options].some(o=>o.value===e.paper))$('paper').add(new Option(e.paper,e.paper));$('paper').value=e.paper}}}/* materiał zlecenia → wpis: papier, bobina i rolka z „Materiału zlecenia”, a gdy go brak – z ostatniego wpisu zlecenia */
 function orderMat(){const o=orderByName($('order').value);if(!o)return;const l=[...state.entries].reverse().find(x=>x.order===o.name)||{},pp=o.paper||l.paper,cp=+o.cap||+(l.bobbin_m||l.capacity)||0,ln=+o.len||+(l.roll_length_m||l.length)||0;if(pp)setSel('paper',pp);if(cp)setSel('capacity',cp);if(ln)setSel('length',ln);if(cp&&ln)estimate()}
 function estimate(){let n=Math.floor(+$('capacity').value/+$('length').value);$('estimate').textContent=`Szacowanie automatyczne: ${n} szt. z jednej bobiny.`}
@@ -512,6 +559,46 @@ var CORR={name:'Etap 1 · Rolsiarka',hint:'Księguje różnicę między liczbą 
 function corrOrder(n,rng){return state.corr.filter(e=>e.order===n&&(!rng||inR(e,rng))).reduce((a,e)=>a+(+e.produced||0),0)}
 
 
+/* ===== TRANSFER ROLEK MIĘDZY ZLECENIAMI: para korekt (minus / plus) ze wspólnym transfer_id ===== */
+function trBuild(){
+ if($('trForm')||!$('corrForm'))return;
+ $('corrForm').insertAdjacentHTML('afterend',`<div class="panel" id="trForm"><h3>Transfer rolek między zleceniami</h3><p class="hint">Przenosi wykonane rolki, np. ze zlecenia na stock na zlecenie klienta.</p><div class="grid"><label>Z zlecenia<select id="trFrom" onchange="trInfo()"></select></label><label>Na zlecenie<select id="trTo" onchange="trInfo()"></select></label><label>Ilość [szt.]<input id="trQty" type="number" min="1" step="1" inputmode="numeric"></label><label>Uwaga (opcjonalnie)<input id="trNote" maxlength="150"></label></div><p id="trHint" class="hint"></p><button onclick="trAdd()">Przenieś</button></div>`)}
+const trSys=n=>{const o=orderByName(n);return o?Math.round(orderStats(o).pAll):0};
+function trInfo(){const a=$('trFrom').value,b=$('trTo').value;$('trHint').textContent=(a?a+': '+trSys(a)+' szt. wykonanych':'')+(b?' · '+b+': '+trSys(b)+' szt.':'')}
+function trRefresh(){
+ trBuild();if(!$('trForm'))return;
+ const names=CORR.names();
+ ['trFrom','trTo'].forEach(id=>{const el=$(id),cur=el.value;el.innerHTML='<option value="">— wybierz —</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');el.value=names.includes(cur)?cur:''});
+ trInfo()}
+hook('render',()=>{if(me()&&can('correct')&&$('corr').classList.contains('show'))trRefresh()});
+let trBusy=false;
+async function trAdd(){
+ if(!can('correct'))return denied();
+ const a=$('trFrom').value,b=$('trTo').value,n=+$('trQty').value,note=$('trNote').value.trim();
+ if(!a||!b||a===b)return alert('Wybierz dwa różne zlecenia.');
+ if(!Number.isInteger(n)||n<1)return alert('Ilość musi być liczbą całkowitą ≥ 1.');
+ if(n>trSys(a))return alert('Na zleceniu „'+a+'” jest tylko '+trSys(a)+' szt. wykonanych.');
+ if(trBusy)return;trBusy=true;
+ let wip=null;
+ try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000),r=await fetch(HALA_URL+'?t='+Date.now(),{cache:'no-store',signal:c.signal});clearTimeout(t);const j=await r.json(),h=j.orders.find(x=>x.name===a);if(r.ok&&h)wip=Math.round(+h.wip1||0)}catch(e){}
+ trBusy=false;
+ const warn=wip===null?'\n\n⚠ Nie udało się sprawdzić WIP 1 (ile rolek czeka na pakowanie).':n>wip?'\n\n⚠ Na pakowanie czeka tylko '+wip+' szt. – po transferze WIP 1 będzie ujemny.':'';
+ if(!confirm(`Przenieść ${n} szt.?\n\n${a} → ${b}${warn}`))return;
+ const now=Date.now(),tid=newUid();
+ [[a,-n,'→ '+b],[b,n,'← '+a]].forEach(([o,d,dir])=>{const sys=trSys(o);state.corr.push({uid:newUid(),created:now,updated:now,kind:'corr',date:today(),by:me().name,order:o,produced:d,corr_field:'produced',corr_sys:sys,corr_cnt:sys+d,corr_reason:'Transfer',notes:dir+(note?' · '+note:''),transfer_id:tid})});
+ logEv('Transfer rolek',`${a} → ${b}: ${n} szt.${note?' · '+note:''}`);
+ $('trQty').value='';$('trNote').value='';save();render()}
+/* usunięcie jednej strony transferu usuwa obie */
+const _corrDel=corrDel;
+corrDel=function(uid){
+ const e=state.corr.find(x=>x.uid===uid);
+ if(!e||!e.transfer_id)return _corrDel(uid);
+ if(!can('correct'))return denied();
+ if(!confirm('Cofnąć cały transfer (oba zlecenia)?'))return;
+ const pair=state.corr.filter(x=>x.transfer_id===e.transfer_id);
+ state.corr=state.corr.filter(x=>x.transfer_id!==e.transfer_id);pair.forEach(x=>state.deletedEntries.push(x.uid));
+ logEv('Transfer rolek: cofnięto',pair.map(x=>x.order+' '+corrFmt(x.produced)).join(' · '));
+ save();render()};
 /* ===== KOREKTY W RAPORTACH I EKSPORTACH ===== */
 const corrSg=n=>{n=Math.round(+n||0);return(n>0?'+':n<0?'-':'')+Math.abs(n)};
 function corrRows(names,from,to){return state.corr.filter(e=>{const o=CORR.orderOf(e)||'';return(!names||names.has(o))&&(!from||(e.date||'')>=from)&&(!to||(e.date||'')<=to)}).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(+a.created||0)-(+b.created||0)).map(e=>{const f=CORR.fields.find(x=>x.k===e.corr_field);return{date:e.date||'',order:CORR.orderOf(e)||'',field:f?f.label:(e.corr_field||''),sys:Math.round(+e.corr_sys||0),cnt:Math.round(+e.corr_cnt||0),delta:Math.round(+e[e.corr_field]||0),reason:e.corr_reason||'',notes:e.notes||'',by:e.by||''}})}
